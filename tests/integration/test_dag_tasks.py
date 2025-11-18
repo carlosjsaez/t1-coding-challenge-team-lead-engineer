@@ -169,10 +169,11 @@ class TestCleanAndStandardizeDataTask:
 class TestPartitionAndStoreDataTask:
     """Integration tests for partition_and_store_data task"""
     
+    @patch('dags.tasks.pd.DataFrame.to_parquet')
     @patch('pandas.read_csv')
     @patch('utils.config.PipelineRuntimeConfig.from_airflow_context')
     @patch('utils.db_storage.get_postgres_engine')
-    def test_partition_data_by_day(self, mock_engine, mock_config, mock_read_csv,
+    def test_partition_data_by_day(self, mock_engine, mock_config, mock_read_csv, mock_to_parquet,
                                   sample_energy_data, mock_airflow_context, tmp_path):
         """Test data partitioning by day"""
         from dags.energy_data_pipeline_starter import partition_and_store_data
@@ -207,6 +208,9 @@ class TestPartitionAndStoreDataTask:
         
         # Mock database engine to avoid connection issues
         mock_engine.side_effect = Exception("No DB connection")
+        
+        # Mock to_parquet to prevent actual file writing
+        mock_to_parquet.return_value = None
         
         # Create directories
         (tmp_path / 'processed').mkdir(exist_ok=True)
@@ -437,6 +441,20 @@ class TestGenerateFinalSummaryTask:
         
         # Assertions
         assert result is not None
+        
+        # Verify the final summary CSV was created with correct columns
+        final_summary_path = tmp_path / 'output' / 'final_summary.csv'
+        assert final_summary_path.exists()
+        
+        # Read the final summary and verify columns
+        final_df = pd.read_csv(final_summary_path)
+        expected_columns = [
+            'hour', 'buy_count', 'sell_count', 'buy_avg_price', 'sell_avg_price',
+            'buy_total_volume', 'sell_total_volume', 'buy_vwap', 'sell_vwap',
+            'market_spread', 'equilibrium_price', 'equilibrium_price_high_renewables',
+            'equilibrium_price_low_renewables'
+        ]
+        assert list(final_df.columns) == expected_columns
 
 
 class TestSetupMonitoringTask:
@@ -454,18 +472,21 @@ class TestSetupMonitoringTask:
             output_dir=str(tmp_path / 'output')
         )
         
-        # Create dummy summary DataFrame
+        # Create dummy summary DataFrame with only required columns
         summary_df = pd.DataFrame({
             'hour': pd.date_range('2024-01-01', periods=24, freq='1h', tz='UTC'),
             'buy_count': [10] * 24,
             'sell_count': [10] * 24,
+            'buy_avg_price': [100.0] * 24,
+            'sell_avg_price': [95.0] * 24,
+            'buy_total_volume': [1000.0] * 24,
+            'sell_total_volume': [1000.0] * 24,
+            'buy_vwap': [100.0] * 24,
+            'sell_vwap': [95.0] * 24,
+            'market_spread': [5.0] * 24,
             'equilibrium_price': [100.0] * 24,
             'equilibrium_price_high_renewables': [95.0] * 24,
-            'equilibrium_price_low_renewables': [105.0] * 24,
-            'high_renewable_impact': [-5.0] * 24,
-            'low_renewable_impact': [5.0] * 24,
-            'buy_total_volume': [1000.0] * 24,
-            'sell_total_volume': [1000.0] * 24
+            'equilibrium_price_low_renewables': [105.0] * 24
         })
         
         mock_read_csv.return_value = summary_df

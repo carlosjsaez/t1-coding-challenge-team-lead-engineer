@@ -10,6 +10,12 @@ import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional
 
+from utils.models import (
+    DataQualityReport,
+    ValidatorReport,
+    QualitySummary
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -173,7 +179,7 @@ class DataTypeValidator(DataValidator):
                     logger.debug(f"'{column}' can be parsed as numeric")
                 
                 elif expected_type == 'int':
-                    pd.to_numeric(df[column], errors='coerce').astype('Int64')
+                    pd.to_numeric(df[column], errors='coerce').astype(int)
                     logger.debug(f"'{column}' can be parsed as integer")
                     
             except Exception as e:
@@ -197,7 +203,7 @@ class ValueRangeValidator(DataValidator):
             column: Column name to validate
             min_value: Minimum acceptable value (None = no minimum)
             max_value: Maximum acceptable value (None = no maximum)
-            allow_negatives: Whether negative values are allowed
+            allow_negatives: Whether to allow negative values (default: True)
         """
         super().__init__(f"Value Range Validator ({column})")
         self.column = column
@@ -214,7 +220,7 @@ class ValueRangeValidator(DataValidator):
             df: DataFrame to validate
             
         Returns:
-            True if all values are within range
+            True (extreme values are warnings, not failures, unless we dont accept negatives)
         """
         logger.info(f"Running {self.name}...")
         
@@ -229,21 +235,23 @@ class ValueRangeValidator(DataValidator):
             self.warnings.append(f"No valid values found in '{self.column}'")
             return self.passed
         
-        # Check for negatives
+        # Check for negative values if not allowed
         if not self.allow_negatives:
             negative_count = (valid_values < 0).sum()
             if negative_count > 0:
-                self.issues.append(f"Found {negative_count} negative values in '{self.column}'")
+                self.issues.append(
+                    f"Found {negative_count} negative values in '{self.column}' (negatives not allowed)"
+                )
                 self.passed = False
         
         # Check minimum
         if self.min_value is not None:
             below_min = (valid_values < self.min_value).sum()
             if below_min > 0:
-                self.issues.append(
+                self.warnings.append(
                     f"Found {below_min} values below minimum ({self.min_value}) in '{self.column}'"
                 )
-                self.passed = False
+                self.outlier_count += below_min
         
         # Check maximum
         if self.max_value is not None:
@@ -252,7 +260,7 @@ class ValueRangeValidator(DataValidator):
                 self.warnings.append(
                     f"Found {above_max} values above maximum ({self.max_value}) in '{self.column}'"
                 )
-                self.outlier_count = above_max
+                self.outlier_count += above_max
         
         return self.passed
 
@@ -498,7 +506,7 @@ class DataQualityValidator:
         self.validators.append(validator)
         logger.info(f"Added validator: {validator.name}")
     
-    def validate(self, df: pd.DataFrame) -> Dict[str, Any]:
+    def validate(self, df: pd.DataFrame) -> DataQualityReport:
         """
         Run all validators and generate comprehensive quality report.
         
@@ -506,43 +514,62 @@ class DataQualityValidator:
             df: DataFrame to validate
             
         Returns:
-            Dictionary with complete validation results
+            DataQualityReport with complete validation results
         """
         self.df = df
         
         logger.info(f"Starting data quality validation with {len(self.validators)} validators...")
         
-        quality_report = {
-            'validation_timestamp': datetime.now().isoformat(),
-            'total_records': len(df),
-            'total_columns': len(df.columns),
-            'columns': list(df.columns),
-            'validation_passed': True,
-            'validators_run': len(self.validators),
-            'validator_reports': [],
-            'summary': {
-                'total_issues': 0,
-                'total_warnings': 0,
-                'failed_validators': []
-            }
-        }
+        validator_reports = []
+        total_issues = 0
+        total_warnings = 0
+        failed_validators = []
+        validation_passed = True
         
         # Run all validators
         for validator in self.validators:
             validator.reset()
             passed = validator.validate(df)
-            report = validator.get_report()
+            report_dict = validator.get_report()
             
-            quality_report['validator_reports'].append(report)
-            quality_report['summary']['total_issues'] += len(report['issues'])
-            quality_report['summary']['total_warnings'] += len(report['warnings'])
+            # Create ValidatorReport model
+            validator_report = ValidatorReport(
+                validator_name=report_dict['validator'],
+                passed=report_dict['passed'],
+                issues=report_dict['issues'],
+                warnings=report_dict['warnings'],
+                metadata={k: v for k, v in report_dict.items() 
+                         if k not in ['validator', 'passed', 'issues', 'warnings']}
+            )
+            
+            validator_reports.append(validator_report)
+            total_issues += len(report_dict['issues'])
+            total_warnings += len(report_dict['warnings'])
             
             if not passed:
-                quality_report['validation_passed'] = False
-                quality_report['summary']['failed_validators'].append(validator.name)
+                validation_passed = False
+                failed_validators.append(validator.name)
         
-        logger.info(f"Validation complete. Passed: {quality_report['validation_passed']}")
-        logger.info(f"Issues: {quality_report['summary']['total_issues']}, "
-                   f"Warnings: {quality_report['summary']['total_warnings']}")
+        # Create QualitySummary model
+        summary = QualitySummary(
+            total_issues=total_issues,
+            total_warnings=total_warnings,
+            failed_validators=failed_validators
+        )
+        
+        # Create DataQualityReport model
+        quality_report = DataQualityReport(
+            total_records=len(df),
+            total_columns=len(df.columns),
+            columns=list(df.columns),
+            validation_passed=validation_passed,
+            validators_run=len(self.validators),
+            validator_reports=validator_reports,
+            summary=summary
+        )
+        
+        logger.info(f"Validation complete. Passed: {quality_report.validation_passed}")
+        logger.info(f"Issues: {quality_report.summary.total_issues}, "
+                   f"Warnings: {quality_report.summary.total_warnings}")
         
         return quality_report

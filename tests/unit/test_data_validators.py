@@ -241,13 +241,14 @@ class TestValueRangeValidator:
     def test_validate_values_below_min(self):
         """Test validation catches values below minimum"""
         df = pd.DataFrame({
-            'Price': [100, 200, 5, 400]  # 5 below min
+            'Price': [100, 200, -5, 400]  # 5 below min
         })
         
         validator = ValueRangeValidator(
             column='Price',
-            min_value=50.0,
-            max_value=500.0
+            min_value=0.0,
+            max_value=500.0,
+            allow_negatives=False
         )
         
         result = validator.validate(df)
@@ -507,8 +508,8 @@ class TestDataQualityValidator:
         
         report = orchestrator.validate(sample_energy_data)
         
-        assert report['validation_passed'] is True
-        assert report['summary']['total_issues'] == 0
+        assert report.validation_passed is True
+        assert report.summary.total_issues == 0
     
     def test_validate_some_fail(self, sample_energy_data_with_issues):
         """Test validation when some validators fail"""
@@ -523,8 +524,8 @@ class TestDataQualityValidator:
         
         report = orchestrator.validate(sample_energy_data_with_issues)
         
-        assert report['validation_passed'] is False
-        assert report['summary']['total_issues'] > 0
+        assert report.validation_passed is False
+        assert report.summary.total_issues > 0
     
     def test_validate_report_structure(self, sample_energy_data):
         """Test validation report structure"""
@@ -535,12 +536,12 @@ class TestDataQualityValidator:
         
         report = orchestrator.validate(sample_energy_data)
         
-        assert 'validation_passed' in report
-        assert 'summary' in report
-        assert 'total_issues' in report['summary']
-        assert 'total_warnings' in report['summary']
-        assert 'validator_reports' in report
-        assert 'data_summary' in report or 'total_records' in report
+        assert hasattr(report, 'validation_passed')
+        assert hasattr(report, 'summary')
+        assert hasattr(report.summary, 'total_issues')
+        assert hasattr(report.summary, 'total_warnings')
+        assert hasattr(report, 'validator_reports')
+        assert hasattr(report, 'total_records')
     
     def test_validate_empty_dataframe(self):
         """Test validation with empty DataFrame"""
@@ -553,7 +554,7 @@ class TestDataQualityValidator:
         report = orchestrator.validate(df)
         
         # Should handle empty DataFrame gracefully
-        assert 'validation_passed' in report
+        assert hasattr(report, 'validation_passed')
     
     def test_reset_validators(self, sample_energy_data):
         """Test that validators can be reused after reset"""

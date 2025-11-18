@@ -54,9 +54,9 @@ def create_energy_tables(engine: Engine) -> None:
         id SERIAL PRIMARY KEY,
         timestamp TIMESTAMP WITH TIME ZONE NOT NULL,
         date DATE NOT NULL,
-        price NUMERIC(10, 2) NOT NULL,
-        volume NUMERIC(12, 2) NOT NULL,
-        sell_buy VARCHAR(10) NOT NULL,
+        price NUMERIC(10, 2),
+        volume NUMERIC(12, 2),
+        sell_buy VARCHAR(10),
         partition_date DATE,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT check_sell_buy CHECK (sell_buy IN ('BUY', 'SELL'))

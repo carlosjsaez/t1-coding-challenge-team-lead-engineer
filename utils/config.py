@@ -75,6 +75,21 @@ class PipelineRuntimeConfig(BaseModel):
         gt=0,
         description="Z-score threshold for outlier detection"
     )
+    max_gap_hours: float = Field(
+        default=2.0,
+        gt=0,
+        description="Maximum allowed gap between timestamps in hours"
+    )
+    
+    # Renewable scenario configuration
+    scenario_high_renewable_mwh: float = Field(
+        default=2000.0,
+        description="Volume shift (MWh) for high renewable scenario"
+    )
+    scenario_low_renewable_mwh: float = Field(
+        default=-2000.0,
+        description="Volume shift (MWh) for low renewable scenario"
+    )
     
     @classmethod
     def from_airflow_context(cls, context: Dict[str, Any]) -> 'PipelineRuntimeConfig':
@@ -124,6 +139,14 @@ class PipelineRuntimeConfig(BaseModel):
             config_data['volume_max_threshold'] = round(float(dag_conf['volume_max_threshold']), 2)
         if 'outlier_zscore_threshold' in dag_conf:
             config_data['outlier_zscore_threshold'] = round(float(dag_conf['outlier_zscore_threshold']), 2)
+        if 'max_gap_hours' in dag_conf:
+            config_data['max_gap_hours'] = round(float(dag_conf['max_gap_hours']), 2)
+        
+        # Renewable scenario parameters
+        if 'scenario_high_renewable_mwh' in dag_conf:
+            config_data['scenario_high_renewable_mwh'] = round(float(dag_conf['scenario_high_renewable_mwh']), 2)
+        if 'scenario_low_renewable_mwh' in dag_conf:
+            config_data['scenario_low_renewable_mwh'] = round(float(dag_conf['scenario_low_renewable_mwh']), 2)
         
         # Return instance with provided values + defaults from Pydantic model
         return cls(**config_data)
