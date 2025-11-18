@@ -173,6 +173,10 @@ cython_debug/
 # Mac 
 .DS_Store
 
+# Monitoring data (Grafana/Loki runtime data - keep configs)
+grafana/data/
+loki/data/
+
 # Solution files
 initial_dataset.py
 dags/solution_dag.py
