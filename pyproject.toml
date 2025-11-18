@@ -1,0 +1,94 @@
+[project]
+name = "energy-data-pipeline"
+version = "0.1.0"
+description = "Energy market data pipeline with Apache Airflow"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=1.5.0",
+    "numpy>=1.21.0",
+    "pyarrow>=5.0.0",
+    "matplotlib>=3.5.0",
+    "seaborn>=0.11.0",
+    "apache-airflow==2.10.4",
+    "apache-airflow-providers-postgres>=5.0.0",
+    "pydantic>=2.0.0",
+    "requests>=2.28.0",
+    "sqlalchemy>=1.4.0",
+    "psycopg2-binary>=2.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "pytest-mock>=3.11.0",
+    "pytest-asyncio>=0.21.0",
+    "responses>=0.23.0",
+    "freezegun>=1.2.0",
+    "mypy==1.18.2",
+    "types-requests",
+    "pandas-stubs",
+    "types-setuptools",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = false
+warn_unused_configs = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+check_untyped_defs = false
+no_implicit_optional = false
+warn_redundant_casts = false
+warn_unused_ignores = false
+warn_no_return = false
+strict_optional = false
+ignore_missing_imports = true
+allow_untyped_calls = true
+allow_untyped_defs = true
+allow_incomplete_defs = true
+allow_untyped_decorators = true
+explicit_package_bases = true
+mypy_path = "$MYPY_CONFIG_FILE_DIR"
+# Disable specific error codes that are common in data science code
+disable_error_code = ["var-annotated", "attr-defined", "index", "arg-type", "assignment", "annotation-unchecked", "no-any-return"]
+exclude = [
+    "^tests/",
+    "^htmlcov/",
+    "^logs/",
+    "^output/",
+    "^processed_data/",
+    "^.venv/",
+]
+
+[[tool.mypy.overrides]]
+module = [
+    "pandas.*",
+    "numpy.*",
+    "matplotlib.*",
+    "seaborn.*",
+    "airflow.*",
+]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["utils", "dags"]
+omit = ["*/tests/*", "*/__pycache__/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "@abstractmethod",
+]

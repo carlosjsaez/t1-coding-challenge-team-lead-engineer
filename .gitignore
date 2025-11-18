@@ -177,9 +177,11 @@ cython_debug/
 grafana/data/
 loki/data/
 
+#VsCode
+.vscode/
+
 # Solution files
-initial_dataset.py
-dags/solution_dag.py
-dags/daily_summary.csv
-dags/processed_data
-dags/cleaned_data.parquet
+output/*
+processed_data/*
+logs/*
+htmlcov/*

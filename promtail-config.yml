@@ -1,0 +1,64 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # Scrape Airflow DAG processor logs
+  - job_name: airflow-dag-processor
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: airflow
+          component: dag-processor
+          __path__: /var/log/airflow/dag_processor_manager/*.log
+
+  # Scrape Airflow scheduler logs
+  - job_name: airflow-scheduler
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: airflow
+          component: scheduler
+          __path__: /var/log/airflow/scheduler/**/*.log
+
+  # Scrape Airflow task logs with JSON extraction
+  - job_name: airflow-tasks
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: airflow
+          component: task
+          __path__: /var/log/airflow/dag_id=*/run_id=*/task_id=*/*.log
+    pipeline_stages:
+      # Match lines with JSON and extract only the JSON part
+      - match:
+          selector: '{job="airflow"}'
+          stages:
+            - regex:
+                expression: '.*INFO - (?P<json_line>\{.+\})\s*$'
+            - output:
+                source: json_line
+            - json:
+                expressions:
+                  event: event
+            - labels:
+                event:
+
+  # Scrape all other Airflow logs (fallback)
+  - job_name: airflow-all
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: airflow
+          component: general
+          __path__: /var/log/airflow/**/*.log
