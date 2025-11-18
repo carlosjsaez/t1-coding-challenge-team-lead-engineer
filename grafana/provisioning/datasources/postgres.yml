@@ -1,0 +1,17 @@
+apiVersion: 1
+
+datasources:
+  - name: PostgreSQL - Energy Data
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    database: airflow
+    user: airflow
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1300
+      timescaledb: false
+    secureJsonData:
+      password: airflow
+    isDefault: false
+    editable: true
