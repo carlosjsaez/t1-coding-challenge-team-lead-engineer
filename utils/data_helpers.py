@@ -4,6 +4,9 @@ Terra One Student Data Engineer Challenge
 
 These helper functions provide guidance and structure for your pipeline implementation.
 You can modify or extend these as needed for your solution.
+
+NOTE: This module now works with the ABC-based architecture in data_loaders.py 
+and data_validators.py for better code organization and extensibility.
 """
 
 import pandas as pd
